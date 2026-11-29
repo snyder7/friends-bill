@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Friends Bill</title>
+<style>
+:root{--bg:#f6f5f0;--ink:#1c2321;--mut:#6b7570;--line:#dcdad0;--pri:#0f5c4d;--acc:#c8790a;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:720px;margin:auto;min-height:100vh;background:var(--card)}
+.top{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--pri);color:#fff}
+.top b{display:block;font-size:20px}.top small{opacity:.8}
+.logo{width:42px;height:42px;border-radius:10px;background:#fff;color:var(--pri);display:grid;place-items:center;font-weight:800}
+.bk{border:0;background:#ffffff28;color:#fff;border-radius:10px;width:42px;height:42px;font-size:22px}
+main{padding:16px}
+h2{font-size:20px;margin:6px 0 14px}
+h3{font-size:17px;margin:0 0 8px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{border:0;border-radius:16px;padding:22px 16px;text-align:left;font:inherit;cursor:pointer;min-height:120px}
+.card b{display:block;font-size:19px;margin-bottom:6px}.card span{color:var(--mut);font-size:14px}
+.c1{background:#e3f1ec}.c2{background:#fbeed8}
+.list{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.list button{padding:14px;border:1px solid var(--line);background:#fff;border-radius:12px;text-align:left;font:inherit}
+section{padding:14px 0;border-bottom:1px solid var(--line)}
+label{display:block;font-weight:600;font-size:14px;margin:8px 0}
+input,select,textarea{width:100%;padding:11px;margin-top:4px;border:1px solid #cfd3cf;border-radius:10px;font:inherit;background:#fff}
+textarea{min-height:64px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.item{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:#fbfbf8}
+.item .rm{float:right;border:0;background:none;color:#b42318;font:inherit;padding:2px 6px}
+.btn{padding:12px 16px;border:0;border-radius:10px;background:#e8eae6;font:inherit;cursor:pointer}
+.btn.p{background:var(--pri);color:#fff}.btn.a{background:var(--acc);color:#fff}.btn.d{background:#fde8e6;color:#b42318}
+.acts{display:flex;gap:8px;flex-wrap:wrap;padding:16px 0}.acts .btn{flex:1 1 140px}
+.tot div{display:flex;justify-content:space-between;padding:4px 0}
+.tot .gt{font-size:20px;font-weight:700;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+.note{background:#fff6e5;color:#7a4a00;padding:10px 12px;border-radius:10px;font-size:14px;margin:8px 0}
+.row{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
+.row .m{flex:1;min-width:0}.row .m span{display:block;color:var(--mut);font-size:14px}
+.row button{padding:8px 12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1c2321;color:#fff;padding:10px 16px;border-radius:10px;z-index:9}
+.inv table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
+.inv th,.inv td{border:1px solid #bbb;padding:6px;text-align:left}.inv td.r,.inv th.r{text-align:right}
+.inv h1{margin:0;font-size:22px}
+.muted{color:var(--mut);font-size:14px}
+@media(max-width:560px){.cards{grid-template-columns:1fr}.g3{grid-template-columns:1fr 1fr}}
+@media print{.noprint{display:none!important}body{background:#fff}.wrap{max-width:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const $=s=>document.querySelector(s),app=$("#app"),KEY="fb_data",PK="fb_pin";
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const f=n=>r2(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const today=()=>new Date().toISOString().slice(0,10);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const blankParty=()=>({name:"",gstin:"",addr:"",place:"",pin:"",state:""});
+let db;
+try{db=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){db=null}
+if(!db)db={seller:{name:"",gstin:"",addr:"",place:"",pin:"",state:""},bills:[],seq:1};
+const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
+let view="lock",cur=null,mode="bill";
+
+function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+async function hash(s){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("fb:"+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return"p:"+btoa(s)}}
+function setPath(o,p,v){const k=p.split(".");while(k.length>1)o=o[k.shift()];o[k[0]]=v}
+
+function newBill(){return{id:Date.now(),invoice:String(db.seq),date:today(),party:blankParty(),items:[newItem()],eway:{vehicle:"",dist:"",mode:"1",tname:"",tid:""}}}
+function newItem(){return{name:"",hsn:"",qty:1,unit:"NOS",rate:0,gst:18}}
+
+function calc(b){
+  const inter=!!(b.party.state&&db.seller.state&&String(b.party.state)!==String(db.seller.state));
+  let t=0,tax=0;
+  const rows=b.items.map(x=>{const a=(+x.qty||0)*(+x.rate||0),g=a*(+x.gst||0)/100;t+=a;tax+=g;return{a,g}});
+  return{inter,t,tax,rows,total:t+tax,cgst:inter?0:tax/2,sgst:inter?0:tax/2,igst:inter?tax:0}
+}
+function totHTML(){
+  const c=calc(cur);
+  return`<div>Taxable value <b>₹${f(c.t)}</b></div>`+
+  (c.inter?`<div>IGST <b>₹${f(c.igst)}</b></div>`:`<div>CGST <b>₹${f(c.cgst)}</b></div><div>SGST <b>₹${f(c.sgst)}</b></div>`)+
+  `<div class="gt">Total <b>₹${f(c.total)}</b></div>`
+}
+
+const top=(t,s,back)=>`<div class="top noprint">${back?`<button class="bk" data-a="home">←</button>`:`<div class="logo">FB</div>`}<div><b>${t}</b><small>${s||""}</small></div></div>`;
+const fld=(l,p,v,x="")=>`<label>${l}<input data-p="${p}" value="${esc(v)}" ${x}></label>`;
+
+function lockView(){
+  const has=localStorage.getItem(PK);
+  return top("Friends Bill",has?"PIN daal kar kholo":"Pehli baar: PIN set karo")+`<main>
+  <label>${has?"PIN":"Naya PIN (4 ya zyada number)"}<input id="pin1" type="password" inputmode="numeric" autocomplete="off"></label>
+  ${has?"":`<label>PIN dobara<input id="pin2" type="password" inputmode="numeric" autocomplete="off"></label>`}
+  <div class="acts"><button class="btn p" data-a="unlock">${has?"Kholo":"PIN set karo"}</button></div>
+  <p class="muted">Ye PIN sirf is phone/browser par lock lagata hai. Data bhi isi browser me rehta hai, isliye Settings se backup lete raho.</p></main>`
+}
+function homeView(){
+  return top("Friends Bill","Simple billing")+`<main><h2>Aaj kya banana hai?</h2>
+  <div class="cards"><button class="card c1" data-a="new-bill"><b>🧾 Normal Bill</b><span>Bill banao, print ya PDF</span></button>
+  <button class="card c2" data-a="new-eway"><b>🚚 E-Way Bill</b><span>Bill + transport details</span></button></div>
+  <div class="list"><button data-a="saved">📋 Saved Bills (${db.bills.length})</button><button data-a="settings">⚙️ Settings / Backup</button></div></main>`
+}
+function itemsHTML(){
+  return cur.items.map((x,i)=>`<div class="item">${cur.items.length>1?`<button class="rm" data-a="rm" data-i="${i}">Hatao</button>`:""}
+  <label>Item ka naam<input data-i="${i}" data-k="name" value="${esc(x.name)}"></label>
+  <div class="g3"><label>HSN<input data-i="${i}" data-k="hsn" inputmode="numeric" value="${esc(x.hsn)}"></label>
+  <label>Qty<input data-i="${i}" data-k="qty" type="number" step="any" value="${esc(x.qty)}"></label>
+  <label>Unit<input data-i="${i}" data-k="unit" value="${esc(x.unit)}"></label></div>
+  <div class="g2"><label>Rate (₹)<input data-i="${i}" data-k="rate" type="number" step="any" value="${esc(x.rate)}"></label>
+  <label>GST %<select data-i="${i}" data-k="gst">${[0,5,12,18,28].map(g=>`<option ${+x.gst===g?"selected":""}>${g}</option>`).join("")}</select></label></div></div>`).join("")
+}
+function formView(){
+  const p=cur.party,e=cur.eway,eway=mode==="eway";
+  return top(eway?"E-Way Bill":"Normal Bill",eway?"Bill + transport":"Bill banao",true)+`<main>
+  ${db.seller.gstin&&db.seller.state?"":`<div class="note">Pehle Settings me apni firm ka naam, GSTIN, pincode aur state code bhar lo.</div>`}
+  <section><h3>Bill</h3><div class="g2">${fld("Invoice No.","invoice",cur.invoice)}<label>Date<input type="date" data-p="date" value="${cur.date}"></label></div></section>
+  <section><h3>Party</h3>${fld("Naam","party.name",p.name)}${fld("GSTIN (nahi hai to khali)","party.gstin",p.gstin)}
+  <label>Address<textarea data-p="party.addr">${esc(p.addr)}</textarea></label>
+  <div class="g3">${fld("Jagah","party.place",p.place)}${fld("Pincode","party.pin",p.pin,'inputmode="numeric"')}${fld("State code","party.state",p.state,'inputmode="numeric" placeholder="22"')}</div></section>
+  <section><h3>Items</h3><div id="items">${itemsHTML()}</div><button class="btn" data-a="add">+ Item jodo</button></section>
+  ${eway?`<section><h3>Transport</h3>${fld("Gaadi number","eway.vehicle",e.vehicle,'placeholder="CG07AB1234"')}
+  <div class="g2">${fld("Doori (km)","eway.dist",e.dist,'type="number" inputmode="numeric"')}
+  <label>Mode<select data-p="eway.mode">${[["1","Road"],["2","Rail"],["3","Air"],["4","Ship"]].map(m=>`<option value="${m[0]}" ${e.mode===m[0]?"selected":""}>${m[1]}</option>`).join("")}</select></label></div>
+  <div class="g2">${fld("Transporter ka naam","eway.tname",e.tname)}${fld("Transporter ID (GSTIN)","eway.tid",e.tid)}</div></section>`:""}
+  <section class="tot" id="tot">${totHTML()}</section>
+  <div class="acts"><button class="btn" data-a="save">💾 Save</button><button class="btn" data-a="preview">🖨️ Print / PDF</button>
+  ${eway?`<button class="btn p" data-a="json">⬇️ E-Way JSON</button>`:`<button class="btn a" data-a="to-eway">🚚 E-Way Bill banao</button>`}</div>
+  ${eway?`<p class="muted">JSON file ko ewaybillgst.gov.in par Generate in Bulk me upload karo.</p>`:""}</main>`
+}
+function previewView(){
+  const c=calc(cur),s=db.seller,p=cur.party,e=cur.eway;
+  return`<div class="noprint" style="padding:12px;display:flex;gap:8px"><button class="btn" data-a="back-form">← Wapas</button><button class="btn p" data-a="print">🖨️ Print / PDF</button></div>
+  <main class="inv"><h1>${esc(s.name||"Tax Invoice")}</h1><div class="muted">${esc(s.addr)} ${esc(s.place)} ${esc(s.pin)}<br>${s.gstin?"GSTIN: "+esc(s.gstin):""}</div>
+  <hr><div style="display:flex;justify-content:space-between;gap:10px"><div><b>${esc(p.name)}</b><br>${esc(p.addr)} ${esc(p.place)} ${esc(p.pin)}<br>${p.gstin?"GSTIN: "+esc(p.gstin):""}</div><div style="text-align:right">Invoice: <b>${esc(cur.invoice)}</b><br>Date: ${cur.date.split("-").reverse().join("/")}</div></div>
+  <table><tr><th>Item</th><th>HSN</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">GST%</th><th class="r">Amount</th></tr>
+  ${cur.items.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${esc(x.hsn)}</td><td class="r">${esc(x.qty)} ${esc(x.unit)}</td><td class="r">${f(+x.rate||0)}</td><td class="r">${esc(x.gst)}</td><td class="r">${f(c.rows[i].a)}</td></tr>`).join("")}</table>
+  <div style="text-align:right">Taxable: ₹${f(c.t)}<br>${c.inter?`IGST: ₹${f(c.igst)}`:`CGST: ₹${f(c.cgst)}<br>SGST: ₹${f(c.sgst)}`}<br><b style="font-size:18px">Total: ₹${f(c.total)}</b></div>
+  ${e.vehicle?`<p class="muted">Gaadi: ${esc(e.vehicle)} · Doori: ${esc(e.dist)} km</p>`:""}</main>`
+}
+function savedView(){
+  return top("Saved Bills",db.bills.length+" bill",true)+`<main>${db.bills.length?db.bills.map(b=>`<div class="row"><div class="m"><b>${esc(b.invoice)} · ${esc(b.party.name||"Party")}</b><span>${b.date.split("-").reverse().join("/")} · ₹${f(calcFor(b))}</span></div>
+  <button class="btn" data-a="open" data-id="${b.id}">Kholo</button><button class="btn d" data-a="del" data-id="${b.id}">Delete</button></div>`).join(""):`<p class="muted">Abhi koi bill save nahi hai. Home par jaakar naya bill banao.</p>`}</main>`
+}
+function calcFor(b){const o=cur;cur=b;const t=calc(b).total;cur=o;return t}
+function settingsView(){
+  const s=db.seller;
+  return top("Settings","Meri firm aur backup",true)+`<main><section><h3>Meri firm</h3>${fld("Naam","seller.name",s.name)}${fld("GSTIN","seller.gstin",s.gstin)}
+  <label>Address<textarea data-p="seller.addr">${esc(s.addr)}</textarea></label>
+  <div class="g3">${fld("Jagah","seller.place",s.place)}${fld("Pincode","seller.pin",s.pin,'inputmode="numeric"')}${fld("State code","seller.state",s.state,'inputmode="numeric" placeholder="22"')}</div></section>
+  <section><h3>Backup</h3><div class="acts"><button class="btn" data-a="backup">⬇️ Backup download</button>
+  <label class="btn" style="margin:0;text-align:center">⬆️ Backup restore<input type="file" id="rs" accept=".json" hidden></label></div>
+  <p class="muted">Data sirf is browser me hai. Browser data saaf karoge to bills chale jayenge, isliye backup lete raho.</p></section>
+  <section><h3>PIN</h3><div class="acts"><button class="btn" data-a="chpin">PIN badlo</button><button class="btn" data-a="lock">🔒 Lock karo</button></div></section></main>`
+}
+function render(){
+  app.innerHTML=({lock:lockView,home:homeView,form:formView,preview:previewView,saved:savedView,settings:settingsView})[view]();
+  window.scrollTo(0,0)
+}
+function go(v){view=v;render()}
+
+function saveBill(){
+  if(!cur.party.name.trim()){toast("Party ka naam likho");return false}
+  const i=db.bills.findIndex(x=>x.id===cur.id);
+  if(i<0){db.bills.unshift(clone(cur));db.seq=(+db.seq||1)+1}else db.bills[i]=clone(cur);
+  save();toast("Bill save ho gaya");return true
+}
+function dl(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=name;a.click()}
+function ewayJSON(){
+  const c=calc(cur),s=db.seller,p=cur.party,e=cur.eway,miss=[];
+  [["Meri GSTIN",s.gstin],["Meri pincode",s.pin],["Meri state code",s.state],["Party pincode",p.pin],["Party state code",p.state],["Party naam",p.name],["Doori",e.dist],["Gaadi number ya Transporter ID",e.vehicle||e.tid]].forEach(x=>{if(!String(x[1]).trim())miss.push(x[0])});
+  cur.items.forEach((x,i)=>{if(!x.name||!x.hsn)miss.push("Item "+(i+1)+" naam/HSN")});
+  if(miss.length){alert("Ye bharna baaki hai:\n- "+miss.join("\n- "));return}
+  const items=cur.items.map((x,i)=>({productName:x.name,productDesc:x.name,hsnCode:+x.hsn,quantity:+x.qty,qtyUnit:String(x.unit||"NOS").toUpperCase().slice(0,3),taxableAmount:r2(c.rows[i].a),sgstRate:c.inter?0:+x.gst/2,cgstRate:c.inter?0:+x.gst/2,igstRate:c.inter?+x.gst:0,cessRate:0}));
+  const j={version:"1.0.0123",billLists:[{userGstin:s.gstin,supplyType:"O",subSupplyType:1,docType:"INV",docNo:cur.invoice,docDate:cur.date.split("-").reverse().join("/"),transType:1,
+  fromGstin:s.gstin,fromTrdName:s.name,fromAddr1:s.addr,fromAddr2:"",fromPlace:s.place,fromPincode:+s.pin,fromStateCode:+s.state,actualFromStateCode:+s.state,
+  toGstin:p.gstin||"URP",toTrdName:p.name,toAddr1:p.addr,toAddr2:"",toPlace:p.place,toPincode:+p.pin,toStateCode:+p.state,actualToStateCode:+p.state,
+  totalValue:r2(c.t),cgstValue:r2(c.cgst),sgstValue:r2(c.sgst),igstValue:r2(c.igst),cessValue:0,totInvValue:r2(c.total),
+  transMode:+e.mode,transDistance:+e.dist,transporterName:e.tname,transporterId:e.tid,transDocNo:"",transDocDate:"",vehicleNo:e.vehicle.replace(/\s/g,"").toUpperCase(),vehicleType:"R",mainHsnCode:items[0].hsnCode,itemList:items}]};
+  dl("eway-"+cur.invoice+".json",JSON.stringify(j,null,2));toast("JSON download ho gaya")
+}
+
+app.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.dataset.p){const sel=t.dataset.p.startsWith("seller");setPath(sel?db:cur,t.dataset.p,t.value);if(sel)save()}
+  else if(t.dataset.i!=null){cur.items[t.dataset.i][t.dataset.k]=t.value}
+  else return;
+  const T=$("#tot");if(T)T.innerHTML=totHTML()
+});
+app.addEventListener("change",e=>{
+  if(e.target.id!=="rs"||!e.target.files[0])return;
+  const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.bills||!d.seller)throw 0;if(!confirm("Maujooda data hat kar backup wala data aayega. Aage badhein?"))return;db=d;save();toast("Restore ho gaya");render()}catch(x){alert("Ye sahi backup file nahi hai")}};
+  r.readAsText(e.target.files[0])
+});
+app.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-a]");if(!b)return;
+  const a=b.dataset.a,id=b.dataset.id;
+  if(a==="unlock"){
+    const p1=$("#pin1").value,has=localStorage.getItem(PK);
+    if(has){if(await hash(p1)===has){sessionStorage.fb_ok=1;go("home")}else toast("PIN galat hai")}
+    else{if(p1.length<4)return toast("PIN kam se kam 4 number ka rakho");if(p1!==$("#pin2").value)return toast("Dono PIN alag hain");localStorage.setItem(PK,await hash(p1));sessionStorage.fb_ok=1;go("home")}
+  }
+  else if(a==="home")go("home");
+  else if(a==="new-bill"){cur=newBill();mode="bill";go("form")}
+  else if(a==="new-eway"){cur=newBill();mode="eway";go("form")}
+  else if(a==="to-eway"){mode="eway";go("form")}
+  else if(a==="add"){cur.items.push(newItem());$("#items").innerHTML=itemsHTML();$("#tot").innerHTML=totHTML()}
+  else if(a==="rm"){cur.items.splice(+b.dataset.i,1);$("#items").innerHTML=itemsHTML();$("#tot").innerHTML=totHTML()}
+  else if(a==="save")saveBill();
+  else if(a==="preview")go("preview");
+  else if(a==="back-form")go("form");
+  else if(a==="print")window.print();
+  else if(a==="json")ewayJSON();
+  else if(a==="saved")go("saved");
+  else if(a==="open"){cur=clone(db.bills.find(x=>String(x.id)===id));mode=cur.eway.vehicle?"eway":"bill";go("form")}
+  else if(a==="del"){if(confirm("Ye bill delete karein?")){db.bills=db.bills.filter(x=>String(x.id)!==id);save();render()}}
+  else if(a==="settings")go("settings");
+  else if(a==="backup")dl("friends-bill-backup-"+today()+".json",JSON.stringify(db));
+  else if(a==="chpin"){if(confirm("Purana PIN hata kar naya set karein?")){localStorage.removeItem(PK);sessionStorage.removeItem("fb_ok");go("lock")}}
+  else if(a==="lock"){sessionStorage.removeItem("fb_ok");go("lock")}
+});
+go(sessionStorage.fb_ok?"home":"lock");
+</script>
+</body>
+</html>
